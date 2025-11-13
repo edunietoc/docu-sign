@@ -101,6 +101,6 @@ contract DocumentRegistry {
     function getDocumentHashByIndex(
         uint256 _index
     ) external view returns (bytes32) {
-        return documentHashes[_index].hash;
+        return documentHashes[_index];
     }
 }
