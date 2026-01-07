@@ -1,6 +1,7 @@
 import { ethers } from 'ethers';
 import { useMetaMask } from '@/context/MetaMaskContext';
 import DocumentRegistryABI from '@/contracts/DocumentRegistry.json';
+import { useCallback } from 'react';
 
 // NOTE: This address should be updated in .env.local after deployment
 const CONTRACT_ADDRESS = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS || '';
@@ -15,25 +16,29 @@ export interface DocumentInfo {
 export const useContract = () => {
     const { provider, signer } = useMetaMask();
 
-    const getContract = (withSigner: boolean = false) => {
+    // NOTE: useCallback is used here to prevent infinite re-renders. 
+    // Since this function is a dependency in other hooks (like DocumentHistory), 
+    // we need it to remain stable across renders unless provider/signer changes.
+    const getContract = useCallback((withSigner: boolean = false) => {
         if (!CONTRACT_ADDRESS || CONTRACT_ADDRESS === "0x<dirección-del-contrato>") {
             console.warn("Contract address not set");
             return null;
         }
 
-        // Si necesitamos firmar (escritura) y tenemos un signer, lo usamos
+        // NOTE: differentiating between 'signer' (write access) and 'provider' (read-only).
+        // If we need to send a transaction (write), we MUST use a signer.
         if (withSigner && signer) {
             return new ethers.Contract(CONTRACT_ADDRESS, DocumentRegistryABI.abi, signer);
         }
 
-        // Si solo leemos o no hay signer, usamos el provider
+        // NOTE: For 'view' functions, a provider is sufficient and doesn't require user approval.
         if (provider) {
             return new ethers.Contract(CONTRACT_ADDRESS, DocumentRegistryABI.abi, provider);
         }
         return null;
-    };
+    }, [provider, signer]);
 
-    const storeDocumentHash = async (
+    const storeDocumentHash = useCallback(async (
         hash: string,
         timestamp: number,
         signature: string,
@@ -49,9 +54,9 @@ export const useContract = () => {
             console.error("Error storing document:", error);
             throw error;
         }
-    };
+    }, [getContract]);
 
-    const verifyDocument = async (
+    const verifyDocument = useCallback(async (
         hash: string,
         signerAddress: string,
         signature: string
@@ -63,15 +68,12 @@ export const useContract = () => {
             const isValid = await contract.verifyDocument(hash, signerAddress, signature);
             return isValid;
         } catch (error) {
-            // If document doesn't exist, it might revert or return false depending on implementation
-            // Our contract has a modifier that reverts if it doesn't exist for verify?
-            // Actually verifyDocument has `documentExists` modifier, so it reverts if not found.
             console.error("Error verifying document:", error);
             return false;
         }
-    };
+    }, [getContract]);
 
-    const isDocumentStored = async (hash: string): Promise<boolean> => {
+    const isDocumentStored = useCallback(async (hash: string): Promise<boolean> => {
         const contract = getContract(false);
         if (!contract) return false;
         try {
@@ -80,9 +82,9 @@ export const useContract = () => {
             console.error("Error checking document storage:", error);
             return false;
         }
-    };
+    }, [getContract]);
 
-    const getDocumentInfo = async (hash: string): Promise<DocumentInfo | null> => {
+    const getDocumentInfo = useCallback(async (hash: string): Promise<DocumentInfo | null> => {
         const contract = getContract(false);
         if (!contract) return null;
         try {
@@ -99,9 +101,9 @@ export const useContract = () => {
             console.error("Error getting document info:", error);
             return null;
         }
-    };
+    }, [getContract]);
 
-    const getDocumentCount = async (): Promise<number> => {
+    const getDocumentCount = useCallback(async (): Promise<number> => {
         const contract = getContract(false);
         if (!contract) return 0;
         try {
@@ -111,9 +113,9 @@ export const useContract = () => {
             console.error("Error getting document count:", error);
             return 0;
         }
-    };
+    }, [getContract]);
 
-    const getDocumentHashByIndex = async (index: number): Promise<string | null> => {
+    const getDocumentHashByIndex = useCallback(async (index: number): Promise<string | null> => {
         const contract = getContract(false);
         if (!contract) return null;
         try {
@@ -123,7 +125,7 @@ export const useContract = () => {
             console.error(`Error getting document at index ${index}:`, error);
             return null;
         }
-    };
+    }, [getContract]);
 
     return {
         storeDocumentHash,

@@ -8,6 +8,8 @@ struct Document {
     address signer;
     bytes signature;
 }
+// NOTE: We removed 'bool exists' to save gas (approx 20k per store).
+// Instead, we check if 'signer != address(0)' to determine existence.
 
 // Eventos
 event DocumentStored(
@@ -34,6 +36,8 @@ contract DocumentRegistry {
         _;
     }
 
+    // NOTE: Helper function for modifier to reduce contract size.
+    // Checks that the document has NOT been stored yet (signer must be 0x0).
     function _documentNotExists(bytes32 _hash) internal view {
         require(
             documents[_hash].signer == address(0),

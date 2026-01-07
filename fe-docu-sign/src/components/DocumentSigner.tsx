@@ -180,3 +180,5 @@ const DocumentSigner = ({ hash, file }: DocumentSignerProps) => {
 };
 
 
+
+export default DocumentSigner;

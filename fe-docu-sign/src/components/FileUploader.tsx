@@ -23,6 +23,9 @@ const FileUploader = ({ onFileSelect, onHashCalculated }: FileUploaderProps) => 
             reader.onload = (event) => {
                 if (event.target?.result) {
                     const fileBytes = new Uint8Array(event.target.result as ArrayBuffer);
+
+                    // NOTE: Calculate the Keccak-256 hash of the file content.
+                    // This hash is what gets stored on the blockchain, not the file itself.
                     const calculatedHash = ethers.keccak256(fileBytes);
                     setHash(calculatedHash);
                     onHashCalculated(calculatedHash);
