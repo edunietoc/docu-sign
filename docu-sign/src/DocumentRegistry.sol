@@ -7,7 +7,6 @@ struct Document {
     uint256 timestamp;
     address signer;
     bytes signature;
-    bool exists;
 }
 
 // Eventos
@@ -31,19 +30,27 @@ contract DocumentRegistry {
     // Modificadores
 
     modifier documentNotExists(bytes32 _hash) {
+        _documentNotExists(_hash);
+        _;
+    }
+
+    function _documentNotExists(bytes32 _hash) internal view {
         require(
             documents[_hash].signer == address(0),
             "Document already exists"
         );
-        _;
     }
 
     modifier documentExists(bytes32 _hash) {
+        _documentExists(_hash);
+        _;
+    }
+
+    function _documentExists(bytes32 _hash) internal view {
         require(
             documents[_hash].signer != address(0),
             "Document does not exist"
         );
-        _;
     }
 
     // 1. Almacenar documento
@@ -52,14 +59,8 @@ contract DocumentRegistry {
         uint256 _timestamp,
         bytes memory _signature,
         address _signer
-    ) external {
-        documents[_hash] = Document(
-            _hash,
-            _timestamp,
-            _signer,
-            _signature,
-            true
-        );
+    ) external documentNotExists(_hash) {
+        documents[_hash] = Document(_hash, _timestamp, _signer, _signature);
         documentCount++;
         documentHashes.push(_hash);
         emit DocumentStored(_hash, _signer, _timestamp, _signature);
@@ -72,10 +73,11 @@ contract DocumentRegistry {
         bytes memory _signature
     ) external view documentExists(_hash) returns (bool) {
         Document memory document = documents[_hash];
-        if (document.exists) {
-            if (document.signer == _signer) {
-                return true;
-            }
+        if (
+            document.signer == _signer &&
+            keccak256(document.signature) == keccak256(_signature)
+        ) {
+            return true;
         }
         return false;
     }
@@ -89,7 +91,7 @@ contract DocumentRegistry {
 
     // 4. Verificar si existe
     function isDocumentStored(bytes32 _hash) external view returns (bool) {
-        return documents[_hash].exists;
+        return documents[_hash].signer != address(0);
     }
 
     // 5. Contar documentos
